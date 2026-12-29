@@ -133,3 +133,43 @@ On iOS, file sharing is enabled, so the workspace also shows up in the Files app
 ## Licence
 
 Not chosen yet — decide before the first public release.
+
+## Build the APK
+
+The Android build is a plain `expo prebuild` + Gradle build. **No Expo account is needed** —
+the CI workflow runs on GitHub's runners with `npm ci` and `./gradlew assembleRelease`.
+
+### From GitHub Actions (easiest)
+
+1. Push to `main`, or open **Actions → Android APK → Run workflow**.
+2. Open the finished run → **Summary**, then download the `mobi-editor-apk-<run number>` artifact.
+3. Unzip it and sideload `app-release.apk` on your device (allow "install unknown apps").
+
+The workflow is in [.github/workflows/android.yml](.github/workflows/android.yml) and keeps
+artifacts for 30 days.
+
+### Locally
+
+```bash
+npm ci
+npx expo prebuild --platform android --clean --no-install
+cd android && ./gradlew assembleRelease
+# → android/app/build/outputs/apk/release/app-release.apk
+```
+
+Requires Node 22+, JDK 17 and the Android SDK (`ANDROID_HOME`).
+
+### With EAS (needs an Expo account)
+
+```bash
+npx eas-cli@latest build -p android --profile preview     # internal APK
+```
+
+Profiles live in `eas.json`: `development` (dev client, internal), `preview` (internal APK),
+`production` (store AAB, `autoIncrement`).
+
+> **Expo Go cannot install a custom APK.** Expo Go only runs the JS bundle for `npx expo start`;
+> the APK is a standalone app (`com.mobieditor.app`). Sideload it with `adb install` or by
+> opening the file on the device.
+
+Full instructions, signing notes and troubleshooting: [docs/BUILD.md](docs/BUILD.md).
