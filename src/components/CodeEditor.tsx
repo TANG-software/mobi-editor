@@ -43,6 +43,8 @@ interface Props {
   tabSize: number;
   wordWrap: boolean;
   theme: 'dark' | 'light';
+  /** Snippets for the active language — offered as full-format completions. */
+  snippets: { prefix: string; label: string; body: string }[];
   /** Fires with the id of the document the text belongs to. */
   onChange: (docId: string, text: string) => void;
   onCursor: (docId: string, info: CursorInfo) => void;
@@ -108,6 +110,12 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(pr
     send({ type: 'setTheme', mode: props.theme });
   }, [props.theme, send]);
 
+  // Prediction: the snippet set follows the language of the open file.
+  useEffect(() => {
+    if (!readyRef.current) return;
+    send({ type: 'setSnippets', snippets: props.snippets });
+  }, [props.snippets, send]);
+
   const handleMessage = useCallback((event: WebViewMessageEvent) => {
     let message: { type?: string; [key: string]: unknown };
     try {
@@ -123,6 +131,7 @@ export const CodeEditor = forwardRef<EditorHandle, Props>(function CodeEditor(pr
         send({ type: 'setFontSize', px: current.fontSize });
         send({ type: 'setTabSize', size: current.tabSize });
         send({ type: 'setWrap', on: current.wordWrap });
+        send({ type: 'setSnippets', snippets: current.snippets });
         pushDocument();
         current.onReady?.();
         break;

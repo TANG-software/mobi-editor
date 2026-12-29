@@ -30,6 +30,7 @@ const ACTIONS: KeyDef[] = [
   { label: '↶', command: { type: 'undo' } },
   { label: '↷', command: { type: 'redo' } },
   { label: '⌕', command: { type: 'find' }, accent: true },
+  { label: '⌨', command: { type: 'complete' }, accent: true },
   { label: '⤓', command: { type: 'save' }, accent: true },
 ];
 

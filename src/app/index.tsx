@@ -21,6 +21,7 @@ import { TabStrip } from '../components/TabStrip';
 import { TopBar } from '../components/TopBar';
 import { languageById } from '../lib/languages';
 import { TEMPLATE_FILES, getTemplate } from '../lib/templates';
+import { getSnippets } from '../lib/snippets';
 import { colors, radius } from '../lib/theme';
 import { useSettings } from '../state/settings';
 import { useWorkspace, type TreeNode } from '../state/workspace';
@@ -76,6 +77,8 @@ export default function WorkspaceScreen() {
   const [saving, setSaving] = useState(false);
 
   const tab = useMemo(() => tabs.find((t) => t.uri === activeUri) ?? null, [tabs, activeUri]);
+
+  const snippets = useMemo(() => getSnippets(tab?.language ?? 'plaintext'), [tab?.language]);
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -326,6 +329,7 @@ export default function WorkspaceScreen() {
             tabSize={tabSize}
             wordWrap={wordWrap}
             theme={theme}
+            snippets={snippets}
             onChange={handleChange}
             onCursor={handleCursor}
           />

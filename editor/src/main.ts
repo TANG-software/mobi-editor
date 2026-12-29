@@ -60,6 +60,12 @@ import {
   HighlightStyle,
 } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
+import {
+  complete,
+  setCompletionLanguage,
+  setCompletionSnippets,
+  triggerCompletion,
+} from './complete';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { html } from '@codemirror/lang-html';
@@ -324,6 +330,7 @@ const view = new EditorView({
       bracketMatching(),
       closeBrackets(),
       autocompletion({ activateOnTyping: true, maxRenderedOptions: 30 }),
+      EditorState.languageData.of(() => [{ autocomplete: complete }]),
       rectangularSelection(),
       crosshairCursor(),
       highlightActiveLine(),
@@ -412,6 +419,7 @@ function setDoc(text: string, language?: string, docId?: string | null): void {
 }
 
 function setLanguage(id: string | undefined): void {
+  setCompletionLanguage(id ?? 'plaintext');
   view.dispatch({ effects: languageComp.reconfigure(languageFor(id)) });
 }
 
@@ -471,6 +479,11 @@ function run(cmd: Command): unknown {
     case 'setLanguage':
       setLanguage(cmd.language as string | undefined);
       return true;
+    case 'setSnippets':
+      setCompletionSnippets((cmd.snippets as { prefix: string; label: string; body: string }[]) ?? []);
+      return true;
+    case 'complete':
+      return triggerCompletion(view);
     case 'setTheme':
       setTheme(String(cmd.mode ?? 'dark'));
       return true;
