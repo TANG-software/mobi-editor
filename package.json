@@ -30,7 +30,14 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:editor": "npm --prefix editor run build",
-    "check:editor": "npm --prefix editor run typecheck"
+    "check:editor": "npm --prefix editor run typecheck",
+    "check:offline": "node scripts/check-offline.mjs",
+    "build:runner": "npm --prefix runner run build",
+    "check:runner": "npm --prefix runner run typecheck",
+    "build:bundles": "node editor/build.mjs && node runner/build.mjs"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "react-dom": "19.3.0"
+  }
 }

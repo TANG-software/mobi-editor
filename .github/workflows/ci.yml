@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# One CI run per ref; a newer push cancels an older queued run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: "--max-old-space-size=4096"
+  CI: "1"
+
+jobs:
+  checks:
+    name: Typecheck, offline check, bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            editor/package-lock.json
+            runner/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Offline check
+        if: hashFiles('scripts/check-offline.mjs') != ''
+        run: npm run check:offline
+
+      - name: Install editor dependencies
+        if: hashFiles('editor/build.mjs') != ''
+        run: npm ci --prefix editor
+
+      - name: Build editor bundle
+        if: hashFiles('editor/build.mjs') != ''
+        run: node editor/build.mjs
+
+      - name: Install runner dependencies
+        if: hashFiles('runner/build.mjs') != ''
+        run: npm ci --prefix runner
+
+      - name: Build runner bundle
+        if: hashFiles('runner/build.mjs') != ''
+        run: node runner/build.mjs
