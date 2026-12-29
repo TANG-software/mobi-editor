@@ -475,6 +475,11 @@ export const TerminalView = forwardRef<TerminalViewHandle, Props>(function Termi
         showsVerticalScrollIndicator={false}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
       >
+        {lines.length === 0 ? (
+          <Text style={styles.emptyHint}>
+            Screen cleared. Type help to list the commands.
+          </Text>
+        ) : null}
         {lines.map((line) => (
           <Text
             key={line.id}
@@ -614,6 +619,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   echoPrompt: { color: colors.success },
+  emptyHint: { color: colors.textFaint, fontSize: 12, fontFamily: monoFont, lineHeight: 18 },
 
   runnerParked: { position: 'absolute', width: 1, height: 1, opacity: 0, left: 0, top: 0 },
   runnerWeb: { flex: 1, backgroundColor: 'transparent' },

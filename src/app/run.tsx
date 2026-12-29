@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RunPanel } from '../components/RunPanel';
 import { colors } from '../lib/theme';
@@ -32,20 +32,37 @@ export default function RunScreen() {
   const code = first(params.code) ?? tab?.content ?? '';
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      <RunPanel
-        language={language}
-        code={code}
-        fileName={fileName}
-        onClose={() => {
-          if (router.canGoBack()) router.back();
-          else router.replace('/');
-        }}
-      />
+    <View
+      style={[
+        styles.root,
+        {
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={0}
+      >
+        <RunPanel
+          language={language}
+          code={code}
+          fileName={fileName}
+          onClose={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace('/');
+          }}
+        />
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
 });

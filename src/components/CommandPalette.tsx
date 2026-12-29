@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SUPPORTED_LANGUAGES, languageById } from '../lib/languages';
 import { getSnippets } from '../lib/snippets';
 import { colors, radius } from '../lib/theme';
@@ -58,6 +59,7 @@ export function CommandPalette({
   onInsertSnippet,
   onSelectLanguage,
 }: Props) {
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<Mode>('all');
   const tree = useWorkspace((s) => s.tree);
@@ -206,7 +208,10 @@ export function CommandPalette({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
+        style={[
+          styles.backdrop,
+          { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 12 },
+        ]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={close} />
         <View style={styles.sheet}>
@@ -281,6 +286,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(1,4,9,0.72)',
     alignItems: 'center',
     paddingTop: 70,
+    paddingBottom: 12,
     paddingHorizontal: 14,
   },
   sheet: {

@@ -35,7 +35,7 @@ export function TopBar({ tab, onMenu, onSave, onPalette }: Props) {
 
       <Pressable onPress={onPalette} style={styles.titleWrap}>
         <Text style={styles.title} numberOfLines={1}>
-          {tab ? tab.name : 'Vice Editor'}
+          {tab ? tab.name : 'Mobi Editor'}
         </Text>
         <Text style={styles.subtitle} numberOfLines={1}>
           {tab ? tab.relPath : 'No file open'}
