@@ -21,7 +21,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RunResult } from '../lib/runner/types';
-import type { LineKind, ShellContext, ShellFs, ShellResult } from '../lib/terminal/types';
+import { createShellFs } from '../lib/terminal/fs-adapter';
+import { runCommand } from '../lib/terminal/shell';
+import type { LineKind, ShellContext, ShellFs } from '../lib/terminal/types';
 import { colors, monoFont, radius } from '../lib/theme';
 
 /**
@@ -29,77 +31,17 @@ import { colors, monoFont, radius } from '../lib/theme';
  * key row that sits above the soft keyboard.
  *
  * The shell engine lives in `src/lib/terminal/shell.ts` and the file system
- * adapter in `src/lib/terminal/fs-adapter.ts` (both written in parallel parts),
- * so they are loaded lazily: if either is missing the screen still renders and
- * reports the problem in the scrollback instead of crashing.
+ * adapter in `src/lib/terminal/fs-adapter.ts`. They are imported directly: the
+ * screen hands `runCommand` a `ShellContext` whose `fs` is the workspace-backed
+ * `ShellFs` and whose `runFile` is the runner hook.
  */
 
 /* ------------------------------------------------------------------ */
-/* Shell engine + fs adapter, loaded defensively                       */
+/* Shell engine + fs adapter                                           */
 /* ------------------------------------------------------------------ */
 
-type RunCommandFn = (input: string, ctx: ShellContext) => Promise<ShellResult>;
-
-interface ShellModule {
-  runCommand: RunCommandFn;
-}
-
-interface FsAdapterModule {
-  createShellFs: () => ShellFs;
-}
-
-let shellModule: ShellModule | null = null;
-let shellModuleMissing = false;
-
-async function loadShell(): Promise<ShellModule | null> {
-  if (shellModule) return shellModule;
-  if (shellModuleMissing) return null;
-  try {
-    const mod = (await import('../lib/terminal/shell')) as Partial<ShellModule>;
-    if (typeof mod.runCommand === 'function') {
-      shellModule = { runCommand: mod.runCommand };
-      return shellModule;
-    }
-  } catch {
-    // Not wired yet — the screen falls back to a readable message.
-  }
-  shellModuleMissing = true;
-  return null;
-}
-
-let fsSingleton: ShellFs | null = null;
-let fsAdapterMissing = false;
-
-function unavailableFs(): ShellFs {
-  const fail = (op: string) => async (): Promise<never> => {
-    throw new Error(`File system adapter is not available (${op}).`);
-  };
-  return {
-    list: fail('list'),
-    read: fail('read'),
-    write: fail('write'),
-    mkdir: fail('mkdir'),
-    remove: fail('remove'),
-    exists: fail('exists'),
-    isDir: fail('isDir'),
-  };
-}
-
-async function loadShellFs(): Promise<ShellFs> {
-  if (fsSingleton) return fsSingleton;
-  if (fsAdapterMissing) return unavailableFs();
-  try {
-    const mod = (await import('../lib/terminal/fs-adapter')) as Partial<FsAdapterModule>;
-    if (typeof mod.createShellFs === 'function') {
-      fsSingleton = mod.createShellFs();
-      return fsSingleton;
-    }
-  } catch {
-    // Falls through to the readable stub below.
-  }
-  fsAdapterMissing = true;
-  return unavailableFs();
-}
+/** One workspace-backed ShellFs, shared by command execution and Tab completion. */
+const shellFs: ShellFs = createShellFs();
 
 /* ------------------------------------------------------------------ */
 /* Scrollback model                                                    */
@@ -353,8 +295,7 @@ export const TerminalView = forwardRef<TerminalViewHandle, Props>(function Termi
     const dir = resolveDir(cwd, dirPart);
 
     try {
-      const fs = await loadShellFs();
-      const entries = await fs.list(dir);
+      const entries = await shellFs.list(dir);
       const matches = entries.filter((entry) => entry.name.startsWith(base));
       if (matches.length === 0) return;
 
@@ -374,7 +315,7 @@ export const TerminalView = forwardRef<TerminalViewHandle, Props>(function Termi
         ]);
       }
     } catch {
-      // No fs yet, or an unreadable directory — Tab simply does nothing.
+      // An unreadable directory — Tab simply does nothing.
     }
   }, [cwd, value, setCaret, append]);
 
@@ -399,15 +340,8 @@ export const TerminalView = forwardRef<TerminalViewHandle, Props>(function Termi
 
     setRunning(true);
     try {
-      const shell = await loadShell();
-      if (!shell) {
-        append([makeLine('system', 'shell engine not wired yet')]);
-        return;
-      }
-
-      const fs = await loadShellFs();
-      const ctx: ShellContext = { fs, cwd, runFile };
-      const result = await shell.runCommand(input, ctx);
+      const ctx: ShellContext = { fs: shellFs, cwd, runFile };
+      const result = await runCommand(input, ctx);
 
       if (result.clear) {
         setLines([]);
