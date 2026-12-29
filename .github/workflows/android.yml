@@ -8,7 +8,7 @@ on:
         required: false
         default: ""
   push:
-    branches: [main, fix/apk-build]
+    branches: [main]
 
 # Only one APK build per ref at a time; a newer push cancels an older queued run.
 concurrency:
