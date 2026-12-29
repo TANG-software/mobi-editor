@@ -4,7 +4,7 @@ All notable changes to Mobi Editor are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.2.0] — Unreleased (tag `v0.2.0`)
+## [0.2.0] — 2026-12-29 (tag `v0.2.0`)
 
 The release that turns the editor into a small offline IDE: a terminal, a code runner,
 ten first-class languages, a verified-offline bundle and an Android APK pipeline.
@@ -57,13 +57,12 @@ ten first-class languages, a verified-offline bundle and an Android APK pipeline
 - README feature table, architecture map and build commands now cover the runner,
   the terminal, the language list, the offline check and the APK workflow.
 - `ROADMAP.md` added; `AGENT_PROMPTS.md` gained a status table.
+- Version bumped to `0.2.0` in `app.json` and `package.json`; the settings About row shows
+  `0.2.0`; release notes in [docs/RELEASE.md](docs/RELEASE.md).
 
 ### Known gaps
 
 - Git (source control), extensions, language intelligence (LSP) and AI are not started.
-- `package.json` and `app.json` still say `0.1.0`; the version bump and the `v0.2.0` tag
-  belong to Part 15 of the build plan.
-- The settings "About" row still reads `0.1.0 (base)`.
 
 ## [0.1.0] — Base
 

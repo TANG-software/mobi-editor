@@ -4,7 +4,7 @@ Where Mobi Editor stands after the 15-part build in [PLAN.md](PLAN.md), and what
 Detailed prompts for the remaining work are in [AGENT_PROMPTS.md](AGENT_PROMPTS.md); what has
 already shipped is in [CHANGELOG.md](CHANGELOG.md).
 
-Current version: **0.2.0** (Parts 1–14 done, Part 15 — release and tag — pending).
+Current version: **0.2.0** — released and tagged `v0.2.0` (Parts 1–15 done).
 
 ## Done — the 0.2.0 build (PLAN.md parts 1–13)
 
@@ -24,13 +24,16 @@ Current version: **0.2.0** (Parts 1–14 done, Part 15 — release and tag — p
 | 12 | Typecheck fixes across the repo | — | Done |
 | 13 | Polish — icon, splash, name, safe areas, empty states | `app.json`, `assets/`, screens | Done |
 | 14 | Docs — README feature table, CHANGELOG, ROADMAP | `README.md`, `CHANGELOG.md`, `ROADMAP.md`, `AGENT_PROMPTS.md` | Done |
+| 15 | Release 0.2.0 — final review, version bump, release notes, tag | `app.json`, `package.json`, `docs/RELEASE.md` | Done |
 
-### Part 15 — still open
+### Part 15 — done
 
-- Final review of the 0.2.0 diff.
-- Version bump: `package.json` and `app.json` still read `0.1.0`; the settings "About" row
-  still says `0.1.0 (base)` (the shell's `version` builtin already reports `0.2.0`).
-- Release notes and the `v0.2.0` tag.
+- Final review of the 0.2.0 diff: `npx tsc --noEmit` passes, the terminal screen, run sheet,
+  runner engine, templates/snippets, offline check, CI workflow and APK workflow are all in
+  place and wired.
+- Version bump: `app.json` and `package.json` now read `0.2.0`; the settings About row shows
+  `0.2.0` (the shell's `version` builtin already reported `0.2.0`).
+- Release notes in [docs/RELEASE.md](docs/RELEASE.md); tag `v0.2.0`.
 
 ## Remaining — next releases
 

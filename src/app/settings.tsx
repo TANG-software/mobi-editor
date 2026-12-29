@@ -102,7 +102,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="About">
-          <Row label="Version" value="0.1.0 (base)" />
+          <Row label="Version" value="0.2.0" />
           <Row label="Editor engine" value="CodeMirror 6" />
           <Row label="Runtime" value="Expo / React Native" />
           <Pressable
