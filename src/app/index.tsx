@@ -15,10 +15,12 @@ import { CodeEditor, type EditorHandle } from '../components/CodeEditor';
 import { CommandPalette, type PaletteAction } from '../components/CommandPalette';
 import { ExplorerDrawer } from '../components/ExplorerDrawer';
 import { KeyBar } from '../components/KeyBar';
-import { PromptModal } from '../components/PromptModal';
+import { PromptModal, type PromptChoice } from '../components/PromptModal';
 import { StatusBar } from '../components/StatusBar';
 import { TabStrip } from '../components/TabStrip';
 import { TopBar } from '../components/TopBar';
+import { languageById } from '../lib/languages';
+import { TEMPLATE_FILES, getTemplate } from '../lib/templates';
 import { colors, radius } from '../lib/theme';
 import { useSettings } from '../state/settings';
 import { useWorkspace, type TreeNode } from '../state/workspace';
@@ -27,6 +29,20 @@ type PromptState =
   | { mode: 'file'; parentUri: string | null }
   | { mode: 'folder'; parentUri: string | null }
   | { mode: 'rename'; node: TreeNode };
+
+/** Id of the "no template" choice in the new-file picker. */
+const BLANK_TEMPLATE = 'blank';
+
+/** The new-file starter templates: a blank file, then one per language. */
+const TEMPLATE_CHOICES: PromptChoice[] = [
+  { id: BLANK_TEMPLATE, label: 'Blank' },
+  ...TEMPLATE_FILES.flatMap((template): PromptChoice[] => {
+    const lang = languageById(template.languageId);
+    return lang
+      ? [{ id: template.languageId, label: lang.label, name: template.name, color: lang.color }]
+      : [];
+  }),
+];
 
 export default function WorkspaceScreen() {
   const insets = useSafeAreaInsets();
@@ -151,18 +167,57 @@ export default function WorkspaceScreen() {
   );
 
   const submitPrompt = useCallback(
-    async (value: string) => {
+    async (value: string, choiceId?: string) => {
       const current = prompt;
       setPrompt(null);
       if (!current) return;
       if (current.mode === 'rename') {
         await renameNode(current.node.uri, current.node.isDir, value);
-      } else {
-        await createNode(current.parentUri, value, current.mode === 'folder');
+        return;
       }
+      if (current.mode === 'folder') {
+        await createNode(current.parentUri, value, true);
+        return;
+      }
+      const uri = await createNode(current.parentUri, value, false);
+      if (!uri || !choiceId || choiceId === BLANK_TEMPLATE) return;
+      const lang = languageById(choiceId);
+      const content = getTemplate(choiceId);
+      if (!lang || !content) return;
+      // The file was created empty and opened; swap in the starter text and
+      // give the tab the template's language rather than whatever the
+      // extension resolved to.
+      updateContent(uri, content);
+      useWorkspace.setState((s) => ({
+        tabs: s.tabs.map((t) =>
+          t.uri === uri ? { ...t, language: lang.id, label: lang.label } : t
+        ),
+      }));
+      editorRef.current?.send({ type: 'setDoc', text: content, language: lang.id, docId: uri });
+      await save(uri);
     },
-    [prompt, createNode, renameNode]
+    [prompt, createNode, renameNode, updateContent, save]
   );
+
+  /** Set the language of the active tab (language picker in the palette). */
+  const handleSetLanguage = useCallback(
+    (languageId: string) => {
+      const lang = languageById(languageId);
+      if (!lang || !tab) return;
+      useWorkspace.setState((s) => ({
+        tabs: s.tabs.map((t) =>
+          t.uri === tab.uri ? { ...t, language: lang.id, label: lang.label } : t
+        ),
+      }));
+      editorRef.current?.send({ type: 'setLanguage', language: lang.id });
+    },
+    [tab]
+  );
+
+  /** Insert a snippet into the active editor at the cursor. */
+  const handleInsertSnippet = useCallback((text: string) => {
+    editorRef.current?.send({ type: 'insert', text });
+  }, []);
 
   const actions: PaletteAction[] = useMemo(
     () => [
@@ -321,6 +376,8 @@ export default function WorkspaceScreen() {
         visible={paletteOpen}
         actions={actions}
         onClose={() => setPaletteOpen(false)}
+        onInsertSnippet={handleInsertSnippet}
+        onSelectLanguage={handleSetLanguage}
       />
 
       <PromptModal
@@ -335,7 +392,9 @@ export default function WorkspaceScreen() {
         placeholder={prompt?.mode === 'folder' ? 'src' : 'main.py'}
         initialValue={prompt?.mode === 'rename' ? prompt.node.name : ''}
         confirmLabel={prompt?.mode === 'rename' ? 'Rename' : 'Create'}
-        onSubmit={(value) => void submitPrompt(value)}
+        choices={prompt?.mode === 'file' ? TEMPLATE_CHOICES : undefined}
+        initialChoiceId={prompt?.mode === 'file' ? BLANK_TEMPLATE : undefined}
+        onSubmit={(value, choiceId) => void submitPrompt(value, choiceId)}
         onCancel={() => setPrompt(null)}
       />
     </View>
