@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../lib/theme';
 import type { Tab } from '../state/workspace';
@@ -8,10 +10,23 @@ interface Props {
   onMenu: () => void;
   onSave: () => void;
   onPalette: () => void;
-  onRun: () => void;
+  /** Kept so existing callers still typecheck; the play button opens the run sheet. */
+  onRun?: () => void;
 }
 
-export function TopBar({ tab, onMenu, onSave, onPalette, onRun }: Props) {
+export function TopBar({ tab, onMenu, onSave, onPalette }: Props) {
+  const router = useRouter();
+
+  // The play button opens the run sheet for the active file: its language and
+  // text travel as route params (src/app/run.tsx reads them).
+  const handleRun = useCallback(() => {
+    if (!tab) return;
+    router.push({
+      pathname: '/run',
+      params: { language: tab.language, fileName: tab.name, code: tab.content },
+    });
+  }, [router, tab]);
+
   return (
     <View style={styles.wrap}>
       <Pressable onPress={onMenu} hitSlop={10} style={styles.icon}>
@@ -27,8 +42,18 @@ export function TopBar({ tab, onMenu, onSave, onPalette, onRun }: Props) {
         </Text>
       </Pressable>
 
-      <Pressable onPress={onRun} hitSlop={10} style={styles.icon}>
-        <Ionicons name="play-outline" size={20} color={colors.textDim} />
+      <Pressable
+        onPress={handleRun}
+        hitSlop={10}
+        style={styles.icon}
+        disabled={!tab}
+        accessibilityLabel="Run file"
+      >
+        <Ionicons
+          name="play-outline"
+          size={20}
+          color={tab ? colors.textDim : colors.border}
+        />
       </Pressable>
       <Pressable onPress={onSave} hitSlop={10} style={styles.icon} disabled={!tab}>
         <Ionicons
