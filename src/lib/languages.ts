@@ -1,6 +1,15 @@
 /**
- * File extension → CodeMirror language id, plus the label and colour shown in
- * the explorer, tab strip and status bar.
+ * Language registry.
+ *
+ * `languageForFile` maps a file name → the language id understood by the editor
+ * engine (see editor/src/main.ts), plus the label and colour shown in the
+ * explorer, tab strip and status bar.
+ *
+ * `SUPPORTED_LANGUAGES` is the shorter, curated list of the ten languages the
+ * app treats as first class: they get snippets (src/lib/snippets.ts), starter
+ * templates (src/lib/templates.ts) and their own entry in the language picker.
+ * Ids are the same CodeMirror ids the engine registers grammars for, so a
+ * supported language can be handed straight to the editor.
  */
 export interface LangDef {
   /** Language id understood by the editor engine (see editor/src/main.ts). */
@@ -9,6 +18,14 @@ export interface LangDef {
   label: string;
   /** Accent colour for the file glyph. */
   color: string;
+}
+
+/** One of the ten first-class languages. */
+export interface SupportedLanguage extends LangDef {
+  /** File extensions (no leading dot) that belong to this language. */
+  extensions: string[];
+  /** Starter file name used by the "new file" flow. */
+  templateName: string;
 }
 
 const def = (id: string, label: string, color: string): LangDef => ({ id, label, color });
@@ -87,3 +104,132 @@ export const NEW_FILE_SUGGESTIONS = [
   'README.md',
   'data.json',
 ];
+
+/**
+ * The ten first-class languages, in the order they appear in the language
+ * picker.
+ *
+ * Note on React: the editor engine registers two grammars for it — `jsx` and
+ * `tsx` (see editor/src/main.ts) — and a `.tsx` file resolves to `tsx` via
+ * `languageForFile`. There is one React entry here, with the `jsx` id so it can
+ * be passed straight to the editor; `languageById('tsx')` and
+ * `languageById('react')` both resolve to it, and snippets/templates are keyed
+ * by the same id (see the alias table in snippets.ts).
+ */
+export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
+  {
+    id: 'python',
+    label: 'Python',
+    color: '#3572A5',
+    extensions: ['py', 'pyw'],
+    templateName: 'main.py',
+  },
+  {
+    id: 'javascript',
+    label: 'JavaScript',
+    color: '#f1e05a',
+    extensions: ['js', 'mjs', 'cjs'],
+    templateName: 'index.js',
+  },
+  {
+    id: 'typescript',
+    label: 'TypeScript',
+    color: '#3178c6',
+    extensions: ['ts'],
+    templateName: 'index.ts',
+  },
+  {
+    id: 'jsx',
+    label: 'React',
+    color: '#61dafb',
+    extensions: ['jsx', 'tsx'],
+    templateName: 'App.tsx',
+  },
+  {
+    id: 'html',
+    label: 'HTML',
+    color: '#e34c26',
+    extensions: ['html', 'htm'],
+    templateName: 'index.html',
+  },
+  {
+    id: 'css',
+    label: 'CSS',
+    color: '#563d7c',
+    extensions: ['css'],
+    templateName: 'style.css',
+  },
+  {
+    id: 'sql',
+    label: 'SQL',
+    color: '#e38c00',
+    extensions: ['sql'],
+    templateName: 'schema.sql',
+  },
+  {
+    id: 'json',
+    label: 'JSON',
+    color: '#cbcb41',
+    extensions: ['json'],
+    templateName: 'data.json',
+  },
+  {
+    id: 'markdown',
+    label: 'Markdown',
+    color: '#519aba',
+    extensions: ['md', 'markdown'],
+    templateName: 'README.md',
+  },
+  {
+    id: 'shell',
+    label: 'Shell',
+    color: '#89e051',
+    extensions: ['sh', 'bash', 'zsh'],
+    templateName: 'script.sh',
+  },
+];
+
+/**
+ * Alternative ids that should resolve to one of `SUPPORTED_LANGUAGES`: editor
+ * grammar ids for the same language, common short names, and file extensions.
+ */
+const LANGUAGE_ALIASES: Record<string, string> = {
+  tsx: 'jsx',
+  react: 'jsx',
+  reactnative: 'jsx',
+  js: 'javascript',
+  node: 'javascript',
+  ts: 'typescript',
+  py: 'python',
+  python3: 'python',
+  htm: 'html',
+  scss: 'css',
+  postgres: 'sql',
+  postgresql: 'sql',
+  mysql: 'sql',
+  sqlite: 'sql',
+  md: 'markdown',
+  sh: 'shell',
+  bash: 'shell',
+  zsh: 'shell',
+  shellscript: 'shell',
+};
+
+/**
+ * Look up one of the ten first-class languages by id.
+ *
+ * Accepts the canonical id (`python`, `jsx`, …), an alias (`tsx`, `react`,
+ * `js`, `bash`, `md`, …) or a file extension (`py`, `tsx`, …), case-insensitively.
+ * Returns `undefined` for anything that is not one of the ten (e.g. `java`,
+ * `plaintext`) — use `languageForFile` for those.
+ */
+export function languageById(id: string): SupportedLanguage | undefined {
+  const key = id.trim().toLowerCase();
+  if (!key) return undefined;
+  const direct = SUPPORTED_LANGUAGES.find((lang) => lang.id === key);
+  if (direct) return direct;
+  const canonical = LANGUAGE_ALIASES[key];
+  if (canonical) return SUPPORTED_LANGUAGES.find((lang) => lang.id === canonical);
+  const byExtension = SUPPORTED_LANGUAGES.find((lang) => lang.extensions.includes(key));
+  return byExtension;
+}
