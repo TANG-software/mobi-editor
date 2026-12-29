@@ -1,0 +1,24 @@
+{
+  "name": "mobi-runner",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Offline code runner engine for Mobi Editor (JS/TS/JSX/TSX, HTML, CSS, Python, SQL) bundled into a single self-contained HTML page",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "skulpt": "^1.2.0",
+    "sql.js": "^1.12.0",
+    "sucrase": "^3.35.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2"
+  }
+}
