@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   forwardRef,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -20,7 +21,16 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView as RNWebView } from 'react-native-webview';
+import type { WebViewMessageEvent, WebViewProps } from 'react-native-webview';
 import type { RunResult } from '../lib/runner/types';
+import { RUNNER_HTML } from '../runner/runnerHtml';
+import {
+  handleRunnerMessage,
+  registerRunnerHost,
+  run as runInRunner,
+  runnerLanguageForFile,
+} from '../state/runner';
 import { createShellFs } from '../lib/terminal/fs-adapter';
 import { runCommand } from '../lib/terminal/shell';
 import type { LineKind, ShellContext, ShellFs } from '../lib/terminal/types';
@@ -42,6 +52,20 @@ import { colors, monoFont, radius } from '../lib/theme';
 
 /** One workspace-backed ShellFs, shared by command execution and Tab completion. */
 const shellFs: ShellFs = createShellFs();
+
+/**
+ * react-native-webview types its component as `WebView<P = undefined>`, which
+ * collapses the props to `never`. Cast to a plain component so the props type
+ * stays usable (same trick as RunPanel.tsx).
+ */
+const WebView = RNWebView as unknown as React.ComponentType<
+  WebViewProps & { ref?: React.Ref<RunnerWebViewHandle> }
+>;
+
+interface RunnerWebViewHandle {
+  injectJavaScript: (script: string) => void;
+  reload: () => void;
+}
 
 /* ------------------------------------------------------------------ */
 /* Scrollback model                                                    */
@@ -156,6 +180,18 @@ export const TerminalView = forwardRef<TerminalViewHandle, Props>(function Termi
   const insets = useSafeAreaInsets();
   const inputRef = useRef<TextInputInstance | null>(null);
   const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const runnerRef = useRef<RunnerWebViewHandle | null>(null);
+
+  // The hidden runner WebView below registers itself with the shared runner
+  // store, so `run` / `python` / `node` can execute files through it.
+  useEffect(
+    () =>
+      registerRunnerHost({
+        injectJavaScript: (script) => runnerRef.current?.injectJavaScript(script),
+        reload: () => runnerRef.current?.reload(),
+      }),
+    []
+  );
 
   const [lines, setLines] = useState<TermLine[]>(() => [
     makeLine('info', 'Mobi terminal — type "help" to list the commands.'),
@@ -202,14 +238,40 @@ export const TerminalView = forwardRef<TerminalViewHandle, Props>(function Termi
     [onCwdChange]
   );
 
-  /** The runner is wired in a later part; until then `runFile` is a stub. */
+  /**
+   * Runs a workspace file through the runner: read it, map its extension to a
+   * runner language and hand it to the shared runner store.
+   */
   const runFile = useCallback(async (path: string): Promise<RunResult> => {
-    void path;
-    return {
-      ok: false,
-      lines: [{ kind: 'system', text: 'runner not wired yet' }],
-      durationMs: 0,
-    };
+    const fileName = path.split('/').pop() || path;
+    const language = runnerLanguageForFile(path);
+    if (!language) {
+      return {
+        ok: false,
+        lines: [{ kind: 'stderr', text: `cannot run ${fileName}: unsupported file type` }],
+        durationMs: 0,
+      };
+    }
+
+    let code: string;
+    try {
+      code = await shellFs.read(path);
+    } catch (error) {
+      return {
+        ok: false,
+        lines: [
+          {
+            kind: 'stderr',
+            text: `cannot read ${fileName}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          },
+        ],
+        durationMs: 0,
+      };
+    }
+
+    return runInRunner(language, code, fileName);
   }, []);
 
   const focusInput = useCallback(() => {
@@ -504,6 +566,34 @@ export const TerminalView = forwardRef<TerminalViewHandle, Props>(function Termi
         </ScrollView>
       </View>
 
+      {/* Hidden runner WebView: parked off-screen (but laid out) so it can
+          execute files typed in the terminal. */}
+      <View style={styles.runnerParked} pointerEvents="none">
+        <WebView
+          ref={runnerRef}
+          source={{ html: RUNNER_HTML }}
+          originWhitelist={['*']}
+          javaScriptEnabled
+          domStorageEnabled
+          allowFileAccess
+          allowFileAccessFromFileURLs
+          allowUniversalAccessFromFileURLs
+          hideKeyboardAccessoryView
+          bounces={false}
+          overScrollMode="never"
+          setSupportMultipleWindows={false}
+          androidLayerType="hardware"
+          textZoom={100}
+          contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustContentInsets={false}
+          style={styles.runnerWeb}
+          onMessage={(event: WebViewMessageEvent) =>
+            handleRunnerMessage(event.nativeEvent.data)
+          }
+          onContentProcessDidTerminate={() => runnerRef.current?.reload()}
+        />
+      </View>
+
       <View style={{ height: Math.max(insets.bottom, 0) }} />
     </KeyboardAvoidingView>
   );
@@ -524,6 +614,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   echoPrompt: { color: colors.success },
+
+  runnerParked: { position: 'absolute', width: 1, height: 1, opacity: 0, left: 0, top: 0 },
+  runnerWeb: { flex: 1, backgroundColor: 'transparent' },
 
   promptRow: {
     flexDirection: 'row',
