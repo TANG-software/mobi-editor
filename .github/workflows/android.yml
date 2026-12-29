@@ -2,6 +2,11 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      architectures:
+        description: "reactNativeArchitectures to build (comma separated; empty = all)"
+        required: false
+        default: ""
   push:
     branches: [main]
 
@@ -64,7 +69,8 @@ jobs:
       - name: Free disk space
         run: |
           df -h / | tail -1
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          # Never delete "$AGENT_TOOLSDIRECTORY": the JDK lives there and JAVA_HOME then points at nothing.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
           sudo rm -rf "$ANDROID_HOME/system-images" "$ANDROID_HOME/emulator" || true
           sudo apt-get clean
           df -h / | tail -1
@@ -72,7 +78,7 @@ jobs:
       - name: Build release APK
         id: gradle
         continue-on-error: true
-        run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2 2>&1 | tee /tmp/gradle.log
+        run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2 ${{ inputs.architectures != '' && format('-PreactNativeArchitectures={0}', inputs.architectures) || '' }} 2>&1 | tee /tmp/gradle.log
         working-directory: android
 
       - name: Show the failure
