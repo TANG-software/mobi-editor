@@ -12,9 +12,28 @@ share the editor engines, they are different (Monaco vs CodeMirror 6).
 Order matters: Parts 2 → 3 → 4 are the backbone. Part 6 (language intelligence) is what makes
 it feel like a real IDE. Part 7 (AI) is the differentiator on mobile.
 
+## Status — as of 0.2.0
+
+The 15-part build in [PLAN.md](PLAN.md) has shipped the editor, the terminal, the runner, the
+ten first-class languages, the offline bundle and the APK pipeline. Of the prompts below, only
+Part 3 is done. What is left is **Git, extensions, language intelligence (LSP) and AI**; see
+[ROADMAP.md](ROADMAP.md) for the full picture.
+
+| Part | Title | Status |
+| --- | --- | --- |
+| 2 | Workspace power tools | Not started |
+| 3 | Terminal and running code | Done in 0.2.0 — built as a native TypeScript shell plus the offline runner, not xterm.js |
+| 4 | Git and source control | Not started — `src/app/git.tsx` is a placeholder |
+| 5 | Extension system | Not started — `src/app/extensions.tsx` is a placeholder |
+| 6 | Language intelligence (LSP) | Not started |
+| 7 | AI assistant | Not started |
+| 8 | Polish and release | Partly done — icon, splash, CI, EAS profiles and the APK workflow exist; tests, crash reporting, licence and the store checklist do not |
+
 ---
 
 ## Part 2 — Workspace power tools
+
+**Status:** Not started.
 
 **Goal:** the file operations a real project needs, plus search across the whole project.
 
@@ -53,6 +72,11 @@ feature table.
 
 ## Part 3 — Terminal and running code
 
+**Status:** Done in 0.2.0. Built differently from the prompt below: the terminal is a pure
+TypeScript shell (`src/lib/terminal/`) over the workspace filesystem, not xterm.js in a WebView,
+and running code goes through the bundled offline runner (`runner/`, `src/app/run.tsx`,
+`src/components/RunPanel.tsx`) instead of streaming into a terminal session. See README.md.
+
 **Goal:** execute code without leaving the app. This is the single biggest gap between a text
 editor and a development environment.
 
@@ -87,6 +111,8 @@ WebView payloads self-contained and bundled like src/editor/editorHtml.ts is. Ru
 
 ## Part 4 — Git and source control
 
+**Status:** Not started. `src/app/git.tsx` is still a placeholder screen.
+
 **Goal:** clone, commit, branch, push from the phone.
 
 ```
@@ -117,6 +143,8 @@ it passes. Update README.md.
 ---
 
 ## Part 5 — Extension system
+
+**Status:** Not started. `src/app/extensions.tsx` is still a placeholder screen.
 
 **Goal:** turn the editor into a platform. This is what makes it compete with VS Code rather
 than imitate it.
@@ -152,6 +180,8 @@ model in a `docs/extensions.md`. Run `npx tsc --noEmit` and make sure it passes.
 
 ## Part 6 — Language intelligence
 
+**Status:** Not started.
+
 **Goal:** completions, diagnostics and go-to-definition — the thing that separates an IDE from
 a highlighted text area.
 
@@ -184,6 +214,8 @@ Extend the bridge only by adding commands, and update the command table in READM
 
 ## Part 7 — AI assistant
 
+**Status:** Not started.
+
 **Goal:** the feature that makes a phone editor worth using. Inline edits, not a chat sidebar
 bolted on.
 
@@ -213,6 +245,11 @@ Run `npx tsc --noEmit` and make sure it passes. Update README.md and the setting
 ---
 
 ## Part 8 — Polish and release
+
+**Status:** Partly done. Shipped: app icon and adaptive icon, splash screen, app name, safe
+areas and empty states (0.2.0 polish), the CI workflow (`ci.yml`), EAS build profiles
+(`eas.json`) and the Android APK workflow. Still open: tests, crash reporting, store
+screenshots, licence and privacy policy, `CONTRIBUTING.md` and the `docs/release.md` checklist.
 
 **Goal:** get it on the Play Store and the App Store.
 

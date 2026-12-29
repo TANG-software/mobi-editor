@@ -1,9 +1,11 @@
 # Mobi Editor
 
 A mobile-first code editor for Android and iOS, built to be genuinely usable on a phone or
-tablet — not a toy text box. This is the **base (Part 1)**: the editor engine, the file
-workspace, tabs and settings. Terminal, Git, extensions and language intelligence are scoped in
-[AGENT_PROMPTS.md](AGENT_PROMPTS.md).
+tablet — not a toy text box. Version **0.2.0** ships the editor engine, the file workspace, tabs
+and settings, an in-app **terminal**, an **offline code runner** for **10 languages**, and an
+**Android APK** build pipeline. Git, extensions, language intelligence (LSP) and AI are still
+scoped in [AGENT_PROMPTS.md](AGENT_PROMPTS.md) and tracked in [ROADMAP.md](ROADMAP.md); what has
+shipped so far is listed in [CHANGELOG.md](CHANGELOG.md).
 
 > Why mobile? There are very few serious code editors for phones and tablets. Almost every
 > "code editor" app on the stores is a text area with a monospace font. The goal here is the
@@ -26,7 +28,43 @@ product on a different stack (Monaco + Vite); this repository is the mobile trac
 | On-screen key bar (brackets, symbols, arrows, undo, find) | Done |
 | Command palette (quick open files, run commands) | Done |
 | Settings: font size, tab size, word wrap, theme, auto-save | Done, persisted |
-| Terminal, Git, extensions | Placeholder screens, scoped for Parts 3–5 |
+| **Terminal** — in-app shell over the workspace: `ls`, `cd`, `cat`, `echo` (with `>` / `>>`), `touch`, `mkdir`, `rm`, `mv`, `cp`, `tree`, `wc`, `head`, `tail`, `open`, `run`, `python`, `node`, `date`, `whoami`, `uname`, `version`, `history`, `clear`, `help`; pipelines (`cat a.txt | wc -l`) and `>` / `>>` redirection; Tab completion; key row (Esc, Tab, Ctrl, arrows); command history | Done |
+| **Runner** — run the active file with no network: JavaScript and TypeScript in a Web Worker, React (JSX / TSX) rendered live, HTML and CSS previewed in a sandboxed iframe, Python via Skulpt, SQL via sql.js (SQLite wasm) | Done |
+| **10 first-class languages** — Python, JavaScript, TypeScript, React, HTML, CSS, SQL, JSON, Markdown, Shell: snippets, a starter template and a language-picker entry for each | Done |
+| **Offline** — no network at runtime; the editor engine, the runner, Skulpt and the sql.js wasm are all bundled into the app, and `npm run check:offline` proves it | Done |
+| **APK** — GitHub Actions builds a release APK on every push to `main`; EAS profiles for development / preview / production | Done |
+| Git, extensions, language intelligence (LSP), AI | Not started — placeholder screens, scoped in [AGENT_PROMPTS.md](AGENT_PROMPTS.md) and [ROADMAP.md](ROADMAP.md) |
+
+### Run code
+
+The play button in the top bar opens the run sheet (`src/app/run.tsx`) for the active file. The
+runner is a second self-contained WebView payload — `src/runner/runnerHtml.ts`, generated from
+`runner/` — with the same message protocol as the editor: commands in through
+`window.__runner.cmd({ type: 'run', id, language, code, fileName })`, lines and a `done` message
+out through `postMessage`. Output is drawn natively in `RunPanel.tsx`; HTML, CSS and React files
+also get a live preview stage. Runs are capped at 10 s (JavaScript, in a terminated worker) and
+8 s (Python, Skulpt `execLimit`), so a runaway loop cannot hang the app.
+
+### Terminal
+
+The terminal (`src/app/terminal.tsx` → `src/components/TerminalView.tsx`) is a pure TypeScript
+shell (`src/lib/terminal/`) over the same workspace filesystem the explorer uses — no wasm shell,
+no native module, so it still runs in Expo Go. `run <file>`, `python <file>` and `node <file>`
+hand the file to the runner and stream its output back into the terminal.
+
+### Languages
+
+`src/lib/languages.ts` maps a file name to an editor language and defines the ten first-class
+languages above. Each has snippets (`src/lib/snippets.ts`), a starter template
+(`src/lib/templates.ts`) and an entry in the new-file language picker. The editor engine itself
+registers grammars for 20+ languages, so other files still get highlighting.
+
+### Offline
+
+Nothing is fetched at runtime: the editor engine, the runner, Skulpt's Python stdlib and the
+sql.js WebAssembly binary are inlined into the two generated bundle modules. The full audit — what
+is bundled, how it is loaded, and the grep proof — is in [docs/OFFLINE.md](docs/OFFLINE.md);
+`npm run check:offline` fails the build if a network call or a remote URL sneaks into `src/`.
 
 ## Run it
 
@@ -38,27 +76,43 @@ npx expo start          # scan the QR with Expo Go, or press a / i
 The app runs in **Expo Go** — every native module used (WebView, file system, document picker)
 is bundled in Expo Go, so no development build is needed to try it.
 
-Typecheck, and rebuild the editor engine after changing it:
+Typecheck, and rebuild the two engine bundles after changing them:
 
 ```bash
 npm run typecheck                       # app
-cd editor && npm install
-npm run typecheck && npm run build      # engine → ../src/editor/editorHtml.ts
+npm run check:offline                   # no network at runtime
+npm run build:editor                    # editor/ → src/editor/editorHtml.ts
+npm run build:runner                    # runner/ → src/runner/runnerHtml.ts
+npm run build:bundles                   # both
 ```
 
 ## Architecture
 
 ```
-src/app/                  routes: index (workspace), settings, terminal, git, extensions
+src/app/                  routes: index (workspace), settings, terminal, run, git, extensions
 src/components/           TopBar, TabStrip, CodeEditor, KeyBar, StatusBar,
-                          ExplorerDrawer, FileTree, CommandPalette, PromptModal
-src/state/                zustand stores: workspace.ts (tree + tabs + buffers), settings.ts
-src/lib/                  fs.ts (Expo File/Directory), languages.ts, theme.ts, storage.ts
+                          ExplorerDrawer, FileTree, CommandPalette, PromptModal,
+                          TerminalView, RunPanel
+src/state/                zustand stores: workspace.ts (tree + tabs + buffers), settings.ts,
+                          runner.ts
+src/lib/                  fs.ts (Expo File/Directory), languages.ts, snippets.ts, templates.ts,
+                          theme.ts, storage.ts
+src/lib/terminal/         the shell: parser, path, builtins, shell, fs-adapter, types
+src/lib/runner/types.ts   the runner protocol types shared with the app
 src/editor/editorHtml.ts  GENERATED — the whole editor as one HTML string
+src/runner/runnerHtml.ts  GENERATED — the whole code runner as one HTML string
 
 editor/                   CodeMirror 6 engine, bundled separately
   src/main.ts             the engine: extensions, themes, command API, message bridge
   build.mjs               esbuild → single-file HTML → ../src/editor/editorHtml.ts
+
+runner/                   the offline code runner, bundled separately
+  src/main.ts             window.__runner.cmd, run lifecycle, output cap
+  src/jsRunner.ts         sucrase + Web Worker (JS / TS); reactRunner.ts for JSX / TSX
+  src/htmlRunner.ts       HTML / CSS preview iframe
+  src/pythonRunner.ts     Skulpt (Python 3)
+  src/sqlRunner.ts        sql.js (SQLite wasm, inlined)
+  build.mjs               esbuild → single-file HTML → ../src/runner/runnerHtml.ts
 ```
 
 ### Why a WebView for the editor
