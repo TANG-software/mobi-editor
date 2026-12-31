@@ -70,8 +70,25 @@ jobs:
           df -h / | tail -1
 
       - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2
+        id: gradle
+        continue-on-error: true
+        run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2 2>&1 | tee /tmp/gradle.log
         working-directory: android
+
+      - name: Show the failure
+        if: steps.gradle.outcome == 'failure'
+        run: |
+          {
+            echo "### Gradle failed — last lines"
+            echo '```'
+            grep -nE "What went wrong|FAILURE|error:|Execution failed|OutOfMemory|Could not resolve|Could not download|> " /tmp/gradle.log | tail -40 || true
+            echo '```'
+            echo ""
+            echo '```'
+            tail -30 /tmp/gradle.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
       - name: Print APK path and size
         run: |
