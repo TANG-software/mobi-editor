@@ -60,6 +60,7 @@ import {
   HighlightStyle,
 } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
+import { legacyLanguage } from './legacy';
 import {
   complete,
   setCompletionLanguage,
@@ -138,12 +139,15 @@ const LANGUAGES: Record<string, () => LanguageSupport> = {
 function languageFor(id: string | undefined): Extension {
   if (!id) return [];
   const make = LANGUAGES[id];
-  if (!make) return [];
-  try {
-    return make();
-  } catch {
-    return [];
+  if (make) {
+    try {
+      return make();
+    } catch {
+      return [];
+    }
   }
+  // Long tail: CodeMirror legacy StreamParser modes (ruby, swift, haskell, …).
+  return legacyLanguage(id) ?? [];
 }
 
 /* ----------------------------------------------------------------- themes */
