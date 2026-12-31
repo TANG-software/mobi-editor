@@ -22,6 +22,7 @@ import {
   type NodeInfo,
 } from '../lib/fs';
 import { languageForFile } from '../lib/languages';
+import { loadJson, saveJson } from '../lib/storage';
 
 export interface TreeNode extends NodeInfo {
   depth: number;
@@ -41,6 +42,26 @@ export interface Tab {
   lines: number;
 }
 
+/** Open tabs + their live buffers, written to disk so a kill never loses work. */
+interface SessionData {
+  activeUri: string | null;
+  tabs: { uri: string; content: string }[];
+}
+
+const SESSION_KEY = 'session.json';
+let sessionTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persistSession(tabs: Tab[], activeUri: string | null): void {
+  if (sessionTimer) clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(() => {
+    sessionTimer = null;
+    saveJson(SESSION_KEY, {
+      activeUri,
+      tabs: tabs.map((t) => ({ uri: t.uri, content: t.content })),
+    });
+  }, 300);
+}
+
 interface WorkspaceState {
   rootUri: string;
   tree: TreeNode[];
@@ -51,6 +72,7 @@ interface WorkspaceState {
   error: string | null;
 
   init: () => Promise<void>;
+  restoreSession: () => boolean;
   refresh: () => Promise<void>;
   toggleDir: (uri: string) => void;
   openFile: (uri: string, name?: string) => Promise<void>;
@@ -83,13 +105,53 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       seedWorkspaceIfEmpty(root);
       set({ rootUri: root.uri });
       await get().refresh();
-      // Open the first file we find so the editor never starts blank.
-      const firstFile = get().tree.find((n) => !n.isDir);
-      if (firstFile) await get().openFile(firstFile.uri, firstFile.name);
+      // Bring back the tabs (and any unsaved text) from the last run.
+      const restored = get().restoreSession();
+      if (!restored) {
+        // Open the first file we find so the editor never starts blank.
+        const firstFile = get().tree.find((n) => !n.isDir);
+        if (firstFile) await get().openFile(firstFile.uri, firstFile.name);
+      }
       set({ loading: false });
     } catch (error) {
       set({ loading: false, error: String(error) });
     }
+  },
+
+  restoreSession: () => {
+    const rootUri = get().rootUri;
+    const session = loadJson<SessionData>(SESSION_KEY, { activeUri: null, tabs: [] });
+    if (!session.tabs || session.tabs.length === 0) return false;
+    const tabs: Tab[] = [];
+    for (const saved of session.tabs) {
+      try {
+        const disk = readText(saved.uri);
+        const name = basename(saved.uri);
+        const lang = languageForFile(name);
+        tabs.push({
+          uri: saved.uri,
+          name,
+          relPath: relativePath(rootUri, saved.uri),
+          language: lang.id,
+          label: lang.label,
+          content: saved.content,
+          saved: disk,
+          dirty: saved.content !== disk,
+          line: 1,
+          col: 1,
+          lines: saved.content.split('\n').length,
+        });
+      } catch {
+        // A file that no longer exists: drop the tab.
+      }
+    }
+    if (tabs.length === 0) return false;
+    const activeUri =
+      session.activeUri && tabs.some((t) => t.uri === session.activeUri)
+        ? session.activeUri
+        : tabs[0].uri;
+    set({ tabs, activeUri });
+    return true;
   },
 
   refresh: async () => {
@@ -140,6 +202,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         lines: content.split('\n').length,
       };
       set({ tabs: [...get().tabs, tab], activeUri: uri });
+      persistSession(get().tabs, get().activeUri);
     } catch (error) {
       set({ error: `Could not open ${name ?? basename(uri)}: ${String(error)}` });
     }
@@ -154,11 +217,18 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       activeUri = next ? next.uri : null;
     }
     set({ tabs, activeUri });
+    persistSession(tabs, activeUri);
   },
 
-  closeAll: () => set({ tabs: [], activeUri: null }),
+  closeAll: () => {
+    set({ tabs: [], activeUri: null });
+    persistSession([], null);
+  },
 
-  setActive: (uri) => set({ activeUri: uri }),
+  setActive: (uri) => {
+    set({ activeUri: uri });
+    persistSession(get().tabs, uri);
+  },
 
   updateContent: (uri, text) => {
     set({
@@ -168,6 +238,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
           : t
       ),
     });
+    persistSession(get().tabs, get().activeUri);
   },
 
   setCursor: (uri, line, col, lines) => {
@@ -188,6 +259,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
           t.uri === target ? { ...t, saved: t.content, dirty: false } : t
         ),
       });
+      persistSession(get().tabs, get().activeUri);
       return true;
     } catch (error) {
       set({ error: `Could not save: ${String(error)}` });

@@ -241,6 +241,7 @@ A starter project created by Vice Editor.
   for (const [name, content] of Object.entries(files)) {
     try {
       const file = new File(project, name);
+      if (file.exists) continue;
       file.create({ intermediates: true });
       file.writeSync(content);
     } catch {

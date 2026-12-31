@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -81,6 +82,17 @@ export default function WorkspaceScreen() {
   const snippets = useMemo(() => getSnippets(tab?.language ?? 'plaintext'), [tab?.language]);
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Android can kill a backgrounded app at any moment: write every dirty tab
+  // to disk the instant we lose focus, so the next launch finds the text.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' || state === 'inactive') {
+        void useWorkspace.getState().saveAll();
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (error) {
