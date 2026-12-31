@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mobi Editor",
     "slug": "mobi-editor",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "scheme": "mobieditor",
     "orientation": "default",
     "userInterfaceStyle": "dark",
@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.mobieditor.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "softwareKeyboardLayoutMode": "resize",
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {

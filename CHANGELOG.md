@@ -4,6 +4,15 @@ All notable changes to Mobi Editor are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] — 2026-12-31
+
+### Fixed
+
+- **Edits lost when the app is killed** — auto-save now defaults to on (with a settings v2
+  migration for existing installs), open tabs and their unsaved buffers are persisted to
+  `config/session.json` and restored on launch, and a pending save is flushed when the app
+  goes to the background. Seeding no longer overwrites a file that already exists.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
