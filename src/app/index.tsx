@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
+  Dimensions,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CodeEditor, type EditorHandle } from '../components/CodeEditor';
@@ -50,6 +53,16 @@ export default function WorkspaceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const editorRef = useRef<EditorHandle | null>(null);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  /** Landscape: less vertical room, so the chrome gets compact. */
+  const isLandscape = windowWidth > windowHeight;
+  /**
+   * Android no longer resizes the window for the keyboard (edge-to-edge), so
+   * the bottom bar is drawn behind the IME in landscape. Lift it ourselves —
+   * unless the window did shrink (older Android with adjustResize), in which
+   * case padding would count the keyboard twice.
+   */
+  const [keyboardPad, setKeyboardPad] = useState(0);
 
   const tabs = useWorkspace((s) => s.tabs);
   const activeUri = useWorkspace((s) => s.activeUri);
@@ -82,6 +95,36 @@ export default function WorkspaceScreen() {
   const snippets = useMemo(() => getSnippets(tab?.language ?? 'plaintext'), [tab?.language]);
 
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const hiddenHeight = { current: Dimensions.get('window').height };
+    let shown = false;
+
+    const onShow = (event: { endCoordinates: { height: number } }) => {
+      shown = true;
+      const shrunk = hiddenHeight.current - Dimensions.get('window').height;
+      setKeyboardPad(shrunk > 60 ? 0 : event.endCoordinates.height);
+    };
+    const onHide = () => {
+      shown = false;
+      setKeyboardPad(0);
+      setTimeout(() => {
+        hiddenHeight.current = Dimensions.get('window').height;
+      }, 80);
+    };
+
+    const showSub = Keyboard.addListener('keyboardDidShow', onShow);
+    const hideSub = Keyboard.addListener('keyboardDidHide', onHide);
+    const dimSub = Dimensions.addEventListener('change', ({ window }: { window: { height: number } }) => {
+      if (!shown) hiddenHeight.current = window.height;
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      dimSub.remove();
+    };
+  }, []);
 
   // Android can kill a backgrounded app at any moment: write every dirty tab
   // to disk the instant we lose focus, so the next launch finds the text.
@@ -309,6 +352,7 @@ export default function WorkspaceScreen() {
           paddingTop: insets.top,
           paddingLeft: insets.left,
           paddingRight: insets.right,
+          paddingBottom: keyboardPad,
         },
       ]}
     >
@@ -318,6 +362,7 @@ export default function WorkspaceScreen() {
         keyboardVerticalOffset={0}
       >
         <TopBar
+          compact={isLandscape}
           tab={tab}
           onMenu={() => setDrawerOpen(true)}
           onSave={() => void handleSave()}
@@ -376,13 +421,20 @@ export default function WorkspaceScreen() {
         </View>
 
         <StatusBar
+          compact={isLandscape}
           tab={tab}
           tabSize={tabSize}
           saving={saving}
           onPress={() => setPaletteOpen(true)}
         />
         <View style={{ paddingBottom: Math.max(insets.bottom - 4, 0) }}>
-          <KeyBar editor={editorRef} tab={tab} tabSize={tabSize} onSave={() => void handleSave()} />
+          <KeyBar
+            compact={isLandscape}
+            editor={editorRef}
+            tab={tab}
+            tabSize={tabSize}
+            onSave={() => void handleSave()}
+          />
         </View>
       </KeyboardAvoidingView>
 

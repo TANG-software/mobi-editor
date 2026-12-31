@@ -9,6 +9,8 @@ interface Props {
   tab: Tab | null;
   tabSize: number;
   onSave: () => void;
+  /** Landscape: one row, shorter keys — the keyboard eats most of the height. */
+  compact?: boolean;
 }
 
 interface KeyDef {
@@ -46,7 +48,7 @@ const SYMBOLS: KeyDef[] = [
  * has no brackets or arrows, so this is what makes editing on a phone actually
  * usable.
  */
-export function KeyBar({ editor, tab, onSave }: Props) {
+export function KeyBar({ editor, tab, onSave, compact }: Props) {
   const disabled = !tab;
 
   const run = (key: KeyDef) => {
@@ -64,8 +66,58 @@ export function KeyBar({ editor, tab, onSave }: Props) {
     }
   };
 
+  if (compact) {
+    return (
+      <View style={[styles.wrap, styles.wrapCompact]}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="always"
+          contentContainerStyle={styles.rowCompact}
+        >
+          {ACTIONS.map((key) => (
+            <Pressable
+              key={key.label}
+              onPress={() => run(key)}
+              disabled={disabled}
+              style={({ pressed }) => [
+                styles.key,
+                styles.keyCompact,
+                key.wide && styles.keyWide,
+                key.accent && styles.keyAccent,
+                pressed && styles.keyPressed,
+                disabled && styles.keyDisabled,
+              ]}
+            >
+              <Text style={[styles.keyText, styles.keyTextCompact, key.accent && styles.keyTextAccent]}>
+                {key.label}
+              </Text>
+            </Pressable>
+          ))}
+          <View style={styles.sep} />
+          {SYMBOLS.map((key, index) => (
+            <Pressable
+              key={`${key.label}-${index}`}
+              onPress={() => run(key)}
+              disabled={disabled}
+              style={({ pressed }) => [
+                styles.key,
+                styles.keyCompact,
+                styles.keySymbol,
+                pressed && styles.keyPressed,
+                disabled && styles.keyDisabled,
+              ]}
+            >
+              <Text style={[styles.keyText, styles.keyTextCompact]}>{key.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, compact && styles.wrapCompact]}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -123,6 +175,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   row: { paddingHorizontal: 6, gap: 5, alignItems: 'center' },
+  rowCompact: { paddingHorizontal: 6, gap: 4, alignItems: 'center' },
+  wrapCompact: { paddingVertical: 2 },
+  keyCompact: { height: 28, minWidth: 30, paddingHorizontal: 7, borderRadius: 6 },
+  keyTextCompact: { fontSize: 12.5 },
+  sep: { width: 1, height: 20, backgroundColor: colors.borderSoft, marginHorizontal: 3 },
   key: {
     minWidth: 38,
     height: 34,

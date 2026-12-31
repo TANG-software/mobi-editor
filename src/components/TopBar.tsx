@@ -12,9 +12,11 @@ interface Props {
   onPalette: () => void;
   /** Kept so existing callers still typecheck; the play button opens the run sheet. */
   onRun?: () => void;
+  /** Landscape: drop the path line and tighten the padding. */
+  compact?: boolean;
 }
 
-export function TopBar({ tab, onMenu, onSave, onPalette }: Props) {
+export function TopBar({ tab, onMenu, onSave, onPalette, compact }: Props) {
   const router = useRouter();
 
   // The play button opens the run sheet for the active file: its language and
@@ -28,7 +30,7 @@ export function TopBar({ tab, onMenu, onSave, onPalette }: Props) {
   }, [router, tab]);
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, compact && styles.wrapCompact]}>
       <Pressable onPress={onMenu} hitSlop={10} style={styles.icon}>
         <Ionicons name="menu" size={21} color={colors.text} />
       </Pressable>
@@ -37,9 +39,11 @@ export function TopBar({ tab, onMenu, onSave, onPalette }: Props) {
         <Text style={styles.title} numberOfLines={1}>
           {tab ? tab.name : 'Mobi Editor'}
         </Text>
-        <Text style={styles.subtitle} numberOfLines={1}>
-          {tab ? tab.relPath : 'No file open'}
-        </Text>
+        {compact ? null : (
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {tab ? tab.relPath : 'No file open'}
+          </Text>
+        )}
       </Pressable>
 
       <Pressable
@@ -77,6 +81,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
+  wrapCompact: { paddingVertical: 2 },
   icon: { padding: 6, borderRadius: 6 },
   titleWrap: { flex: 1, paddingHorizontal: 4 },
   title: { color: colors.text, fontSize: 14, fontWeight: '700' },
