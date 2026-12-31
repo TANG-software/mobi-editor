@@ -69,7 +69,7 @@ import {
 } from './complete';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
-import { html } from '@codemirror/lang-html';
+import { html, autoCloseTags } from '@codemirror/lang-html';
 import { css } from '@codemirror/lang-css';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
@@ -110,11 +110,11 @@ function post(msg: Msg): void {
 
 /* -------------------------------------------------------------- languages */
 
-const LANGUAGES: Record<string, () => LanguageSupport> = {
+const LANGUAGES: Record<string, () => Extension> = {
   javascript: () => javascript(),
   typescript: () => javascript({ typescript: true }),
-  jsx: () => javascript({ jsx: true }),
-  tsx: () => javascript({ jsx: true, typescript: true }),
+  jsx: () => [javascript({ jsx: true }), autoCloseTags],
+  tsx: () => [javascript({ jsx: true, typescript: true }), autoCloseTags],
   python: () => python(),
   html: () => html(),
   css: () => css(),
@@ -306,6 +306,7 @@ function baseTheme(p: Palette, fontSize: number): Extension {
 /* ----------------------------------------------------------------- editor */
 
 const languageComp = new Compartment();
+const bracketsComp = new Compartment();
 const themeComp = new Compartment();
 const wrapComp = new Compartment();
 const tabComp = new Compartment();
@@ -355,6 +356,7 @@ const view = new EditorView({
         'data-gramm': 'false',
       }),
       languageComp.of([]),
+      bracketsComp.of(EditorState.languageData.of(() => [{ closeBrackets: { brackets: languageBrackets(undefined) } }])),
       themeComp.of([baseTheme(DARK, 13), syntaxHighlighting(darkHighlight)]),
       wrapComp.of([]),
       tabComp.of(indentUnit.of('    ')),
@@ -422,9 +424,37 @@ function setDoc(text: string, language?: string, docId?: string | null): void {
   reportCursor();
 }
 
+let currentLanguageId = '';
+
+/** Opening brackets that should pair with a closing one. */
+const PAIR_OPEN: Record<string, string> = {
+  '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`',
+};
+const PAIR_CLOSE: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+function isMarkup(): boolean {
+  return currentLanguageId === 'html' || currentLanguageId === 'xml' || currentLanguageId === 'vue' || currentLanguageId === 'svelte';
+}
+
+/** Bracket characters CodeMirror itself pairs while typing. */
+function languageBrackets(id: string | undefined): string[] {
+  const base = ['(', '[', '{', "'", '"', '`'];
+  const lang = (id ?? '').toLowerCase();
+  if (lang === 'html' || lang === 'xml' || lang === 'vue' || lang === 'svelte') return [...base, '<'];
+  return base;
+}
+
 function setLanguage(id: string | undefined): void {
+  currentLanguageId = (id ?? '').toLowerCase();
   setCompletionLanguage(id ?? 'plaintext');
-  view.dispatch({ effects: languageComp.reconfigure(languageFor(id)) });
+  view.dispatch({
+    effects: [
+      languageComp.reconfigure(languageFor(id)),
+      bracketsComp.reconfigure(
+        EditorState.languageData.of(() => [{ closeBrackets: { brackets: languageBrackets(id) } }])
+      ),
+    ],
+  });
 }
 
 function setTheme(mode: string): void {
@@ -458,7 +488,39 @@ function setTabSize(size: number): void {
 }
 
 function insertText(text: string): void {
-  const sel = view.state.selection.main;
+  const state = view.state;
+  const sel = state.selection.main;
+  const doc = state.doc;
+
+  // Opening bracket or quote: insert the pair, cursor stays between them.
+  const close = PAIR_OPEN[text] ?? (text === '<' && isMarkup() ? '>' : undefined);
+  if (close && text.length === 1) {
+    if (sel.from === sel.to) {
+      view.dispatch({
+        changes: { from: sel.from, to: sel.to, insert: text + close },
+        selection: { anchor: sel.from + 1 },
+        userEvent: 'input.type',
+      });
+    } else {
+      const selected = doc.sliceString(sel.from, sel.to);
+      view.dispatch({
+        changes: { from: sel.from, to: sel.to, insert: text + selected + close },
+        selection: { anchor: sel.from + 1, head: sel.from + 1 + selected.length },
+        userEvent: 'input.type',
+      });
+    }
+    view.focus();
+    return;
+  }
+
+  // Closing bracket that is already right after the cursor: step over it.
+  const isCloser = Boolean(PAIR_CLOSE[text]) || text === '>' || text === '"' || text === "'" || text === '`';
+  if (isCloser && text.length === 1 && sel.from === sel.to && doc.sliceString(sel.from, sel.from + 1) === text) {
+    view.dispatch({ selection: { anchor: sel.from + 1 }, userEvent: 'input.type' });
+    view.focus();
+    return;
+  }
+
   view.dispatch({
     changes: { from: sel.from, to: sel.to, insert: text },
     selection: { anchor: sel.from + text.length },
