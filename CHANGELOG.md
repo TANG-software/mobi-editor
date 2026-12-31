@@ -4,6 +4,24 @@ All notable changes to Mobi Editor are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] — 2026-12-31
+
+### Added
+
+- **Long-tail languages** — 60+ more languages get syntax highlighting through CodeMirror
+  legacy stream modes (Ruby, Lua, Swift, Kotlin, Dart, Scala, Groovy, Julia, Clojure, Haskell,
+  Elm, Crystal, Erlang, Perl, R, Octave, Fortran, COBOL, Verilog, VHDL, Pascal, VB, Dockerfile,
+  Protobuf, Sass, Stylus, Wasm, diff, nginx and more); `.kt` / `.kts` now map to Kotlin.
+- **Auto-pair** — typing or using the key bar closes `(`, `[`, `{`, quotes and, in HTML/XML,
+  `< >`; a closing bracket already after the cursor is stepped over instead of doubled, and
+  JSX/TSX also closes tags.
+
+### Fixed
+
+- **APK build** — `react-native-reanimated` pinned to 4.7.1 and `react-native-worklets` to
+  0.13.3 (the Expo SDK 58 versions) so the C++ worklets target compiles; the APK workflow no
+  longer deletes `$AGENT_TOOLSDIRECTORY`, which held the JDK that `JAVA_HOME` pointed at.
+
 ## [0.2.0] — 2026-12-29 (tag `v0.2.0`)
 
 The release that turns the editor into a small offline IDE: a terminal, a code runner,
